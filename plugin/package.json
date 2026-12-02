@@ -1,0 +1,46 @@
+{
+  "name": "dsh-nexus-appearance",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Nexus 外观：皮肤 / 密度 / 圆角 / 字号 / 发光 / 动效 / 材质 / 字体 / 渲染内核 —— 注册成 DSH 原生 settings.section",
+  "license": "MIT",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "theme",
+    "appearance",
+    "skin"
+  ],
+  "main": "lib/index.js",
+  "exports": {
+    ".": {
+      "default": "./lib/index.js"
+    },
+    "./client": "./client.js",
+    "./skin.css": "./skin.css",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "client.js",
+    "skin.css",
+    "cordis.patch.yml"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-runtime",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-ui-settings"
+      ]
+    },
+    "manifestVersion": 1
+  }
+}

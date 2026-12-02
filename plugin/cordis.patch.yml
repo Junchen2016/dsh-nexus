@@ -1,0 +1,7 @@
+# dsh-nexus-appearance bundle patch
+#
+# 挂载自己：host 侧（lib/index.js）负责把 skin.css 通过 webServer 暴露出去，
+# client 侧（client.js）由 dsh-client-modules 自动扫到 dsh.client 后注入。
+- insert:
+    - id: nexus-appearance
+      name: 'dsh-nexus-appearance'

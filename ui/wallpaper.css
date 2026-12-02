@@ -1,0 +1,224 @@
+/* ══════════════════════════════════════════════════════════════════════════
+   NEXUS · 壁纸层（wallpaper）
+   ─────────────────────────────────────────────────────────────────────────
+   为什么由外壳注入而不是插件：
+     插件是可以被用户在「插件」页里关掉的。壁纸和皮肤属于产品外观基线，
+     不能因为用户关了插件就整个塌掉。所以这一层写在外壳的 ui/skin.css 里，
+     由 nexusasset:// 协议 + skin_css 命令双通道注入，插件只负责设置界面。
+
+   叠放顺序（从下到上）：
+     #nx-wallpaper     固定全屏，可换图，缓慢 Ken Burns 漂移
+     #nx-wallpaper__veil 暗角 + 底部渐隐，压住图让上层文字可读
+     DSH 自己的内容（.mP3x-q_frame 等）
+     #nx-liquid-mirror 鼠标跟随的镜面高光
+     .nx-titlebar      外壳自绘标题栏
+   ══════════════════════════════════════════════════════════════════════════ */
+
+:root {
+  --nx-wall-opacity: 1;
+  --nx-wall-blur: 0px;
+  --nx-wall-scale: 1.06;
+  --nx-wall-veil: 0.42;
+}
+
+#nx-wallpaper {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background-color: #0e1116;
+  background-image: var(--nx-wall-image, none);
+  background-size: cover;
+  background-position: center;
+  transform: scale(var(--nx-wall-scale));
+  opacity: var(--nx-wall-opacity);
+  filter: blur(var(--nx-wall-blur)) saturate(115%);
+  transition:
+    opacity 420ms ease,
+    filter 420ms ease;
+  will-change: transform;
+}
+
+/* 壁纸漂移：很慢、幅度很小，像壁纸在呼吸，不抢戏 */
+@keyframes nx-wall-drift {
+  0% {
+    transform: scale(var(--nx-wall-scale)) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(calc(var(--nx-wall-scale) + 0.03))
+      translate3d(-1.2%, -0.8%, 0);
+  }
+  100% {
+    transform: scale(var(--nx-wall-scale)) translate3d(0, 0, 0);
+  }
+}
+
+html[data-nx-motion='full'] #nx-wallpaper {
+  animation: nx-wall-drift 64s ease-in-out infinite;
+}
+
+html[data-nx-motion='off'] #nx-wallpaper {
+  animation: none;
+}
+
+/* 压暗 + 暗角：让上层玻璃面板有对比，文字不糊在亮部 */
+#nx-wallpaper__veil {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: var(--nx-wall-opacity);
+  background:
+    radial-gradient(
+      120% 90% at 50% 42%,
+      rgba(8, 10, 16, 0) 0%,
+      rgba(8, 10, 16, calc(var(--nx-wall-veil) * 0.55)) 62%,
+      rgba(6, 8, 12, var(--nx-wall-veil)) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(6, 8, 12, calc(var(--nx-wall-veil) * 0.5)) 0%,
+      rgba(6, 8, 12, 0) 22%
+    );
+  transition: opacity 420ms ease;
+}
+
+/* 壁纸关掉时退回纯色底 */
+html[data-nx-wall='off'] #nx-wallpaper,
+html[data-nx-wall='off'] #nx-wallpaper__veil {
+  opacity: 0;
+}
+
+/* 壁纸在，就得让 DSH 自己的容器整体透明，否则壁纸被压在它底下看不见 */
+html[data-nx-wall='on'] body,
+html[data-nx-wall='on'] #root {
+  background-color: transparent !important;
+}
+
+html[data-nx-wall='on'] .mP3x-q_frame {
+  background-color: transparent !important;
+}
+
+/* 主内容区（会话面板）在壁纸上给一点点雾面，避免长文本直接压在插画上 */
+html[data-nx-wall='on'] [class*='an3WzG_root'] {
+  background-color: rgba(21, 21, 23, 0.34) !important;
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   鼠标跟随镜面高光（外壳自绘）
+   ─────────────────────────────────────────────────────────────────────────
+   这一层原来是插件建的。搬回外壳的理由和壁纸一样：插件被关，玻璃的
+   「会跟着动」的感觉不能跟着消失。节点由 inject.js 的 mountMirror() 建，
+   这里是它的样式；位置变量 --nx-px / --nx-py 写在内层 container 上，
+   合成器直接吃，JS 不参与逐帧重排。
+   ══════════════════════════════════════════════════════════════════════════ */
+
+#nx-liquid-mirror {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2147483000;
+  mix-blend-mode: screen;
+  opacity: 0;
+  transition: opacity 340ms ease;
+  will-change: opacity;
+  contain: layout paint style;
+}
+
+/* ① 主镜面高光：核心一个紧致热点，外圈一大片柔光 */
+#nx-liquid-mirror::before {
+  content: '';
+  position: absolute;
+  inset: -30%;
+  background:
+    radial-gradient(
+      190px 190px at var(--nx-px, 50%) var(--nx-py, 40%),
+      rgba(255, 255, 255, 0.78) 0%,
+      rgba(255, 255, 255, 0.3) 22%,
+      rgba(255, 255, 255, 0.08) 46%,
+      transparent 66%
+    ),
+    radial-gradient(
+      680px 680px at var(--nx-px, 50%) var(--nx-py, 40%),
+      rgba(168, 196, 255, 0.34) 0%,
+      rgba(120, 150, 240, 0.14) 32%,
+      transparent 74%
+    );
+  filter: blur(2px);
+}
+
+/* ② 色散边缘：玻璃厚度导致 RGB 分离，这圈彩虹边是「液态玻璃」的灵魂 */
+#nx-liquid-mirror::after {
+  content: '';
+  position: absolute;
+  inset: -30%;
+  background:
+    radial-gradient(
+      300px 300px at calc(var(--nx-px, 50%) + 5px) calc(var(--nx-py, 40%) + 5px),
+      transparent 46%,
+      rgba(110, 195, 255, 0.3) 64%,
+      transparent 80%
+    ),
+    radial-gradient(
+      300px 300px at calc(var(--nx-px, 50%) - 5px) calc(var(--nx-py, 40%) - 5px),
+      transparent 46%,
+      rgba(255, 140, 215, 0.28) 64%,
+      transparent 80%
+    ),
+    radial-gradient(
+      300px 300px at var(--nx-px, 50%) calc(var(--nx-py, 40%) + 10px),
+      transparent 52%,
+      rgba(150, 255, 210, 0.2) 68%,
+      transparent 82%
+    );
+  mix-blend-mode: screen;
+  filter: blur(4px);
+}
+
+/* ③ 液态形变层：跟随鼠标的液滴，甩得越快越扁 */
+#nx-liquid-mirror > i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 460px;
+  height: 460px;
+  margin: -230px 0 0 -230px;
+  border-radius: 50%;
+  pointer-events: none;
+  will-change: transform;
+  background: radial-gradient(
+    circle at 38% 34%,
+    rgba(255, 255, 255, 0.34),
+    rgba(185, 205, 255, 0.12) 46%,
+    transparent 72%
+  );
+  transform: translate3d(var(--nx-lx, 50%), var(--nx-ly, 40%), 0)
+    scale(var(--nx-ls, 1));
+}
+
+/* 亮色皮肤下 screen 会过曝，改 soft-light */
+html[data-nx-skin='daylight'] #nx-liquid-mirror {
+  mix-blend-mode: soft-light;
+}
+
+/* 动效关掉就彻底不显示 */
+html[data-nx-motion='off'] #nx-liquid-mirror {
+  opacity: 0 !important;
+}
+
+/* 材质不是 liquid 时不显示 */
+html:not([data-nx-material='liquid']) #nx-liquid-mirror {
+  opacity: 0 !important;
+}
+
+/* ── 设置/弹层打开时压掉高光 ─────────────────────────────────────────────
+   鼠标高光是 screen 混合的整屏覆盖层，叠在设置面板、弹窗上面会把内容糊成
+   一团白。只要有模态层在，就把镜面高光整体关掉。 */
+html[data-nx-modal='on'] #nx-liquid-mirror {
+  opacity: 0 !important;
+}
+
+

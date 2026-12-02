@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-validate-dsh-root"
+description = "Enables the validate_dsh_root command without any pre-configured scope."
+commands.allow = ["validate_dsh_root"]
+
+[[permission]]
+identifier = "deny-validate-dsh-root"
+description = "Denies the validate_dsh_root command without any pre-configured scope."
+commands.deny = ["validate_dsh_root"]

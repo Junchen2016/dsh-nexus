@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-start-drag-window"
+description = "Enables the start_drag_window command without any pre-configured scope."
+commands.allow = ["start_drag_window"]
+
+[[permission]]
+identifier = "deny-start-drag-window"
+description = "Denies the start_drag_window command without any pre-configured scope."
+commands.deny = ["start_drag_window"]

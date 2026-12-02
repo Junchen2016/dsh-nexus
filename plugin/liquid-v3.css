@@ -1,0 +1,200 @@
+/* ============================================================================
+ * 液态玻璃 v3 —— 真实可用的玻璃质感（不依赖 backdrop-filter: url()）
+ * ============================================================================
+ * 教训：v2 把折射规则整段塞进 @supports (backdrop-filter: url(#nx-refract))，
+ * WebView2 判定不支持，整块被丢弃 → 用户看到的就是普通毛玻璃，还以为没做。
+ *
+ * v3 的策略：
+ *   1. 折射滤镜改成「能上就上」——用 @supports 只包住 url() 这一层，
+ *      外面永远有一套不依赖它的高保真层（backdrop-filter 模糊 + 叠加高光）。
+ *   2. 「玻璃感」主要由三件事堆出来，这三件 WebView2 全都支持：
+ *        ① 背景降饱和 + 提亮（saturate/brightness）
+ *        ② 斜向镜面高光（linear-gradient 45°）
+ *        ③ 内侧 1px 亮描边 + 外侧深色投影，形成「厚度」
+ *   3. 鼠标位置由 client.js 写进 --nx-px / --nx-py，玻璃表面的高光跟着动，
+ *      这就是「实时计算」的那部分——不是贴图，是每次指针移动重算的。
+ * ========================================================================== */
+
+html[data-nx-material='liquid'] {
+  --nx-glass-sat: 190%;
+  --nx-glass-bright: 1.06;
+  --nx-glass-tint: rgba(255, 255, 255, 0.052);
+  --nx-glass-edge: rgba(255, 255, 255, 0.24);
+  --nx-glass-edge-soft: rgba(255, 255, 255, 0.10);
+  --nx-glass-shadow: rgba(0, 0, 0, 0.42);
+}
+
+/* 亮色皮肤：白色玻璃层要压下去，否则糊成一片 */
+html[data-nx-material='liquid'][data-nx-skin='daylight'] {
+  --nx-glass-sat: 150%;
+  --nx-glass-bright: 1.00;
+  --nx-glass-tint: rgba(255, 255, 255, 0.36);
+  --nx-glass-edge: rgba(255, 255, 255, 0.72);
+  --nx-glass-edge-soft: rgba(255, 255, 255, 0.40);
+  --nx-glass-shadow: rgba(30, 40, 70, 0.16);
+}
+
+/* 纯黑皮肤：玻璃要更薄更亮，否则看不出边界 */
+html[data-nx-material='liquid'][data-nx-skin='obsidian'] {
+  --nx-glass-tint: rgba(255, 255, 255, 0.070);
+  --nx-glass-edge: rgba(255, 255, 255, 0.30);
+}
+
+/* ── 1. 大块玻璃面板：侧边栏 / 标题栏 / 抽屉 / 设置面板 ────────────────────
+ * 选择器说明（实测 DOM，DSH 用的是 CSS Modules 哈希类名）：
+ *   .mP3x-q_sidebarCol        侧边栏外层列
+ *   .wtg9ga_root              侧边栏真正的底板（background 在它身上）
+ *   .wtg9ga_quietBars         内层容器
+ *   .nx-titlebar / .nx-drawer / .nx-plugins  外壳自己画的
+ * 用 [class*='_sidebarCol'] 这类子串选择器，DSH 换哈希也不用改这里。
+ * ───────────────────────────────────────────────────────────────────────── */
+html[data-nx-material='liquid'] [class*='_sidebarCol'],
+html[data-nx-material='liquid'] [class*='_root'][class*='wtg9ga'],
+html[data-nx-material='liquid'] .sidebarCol > *,
+html[data-nx-material='liquid'] .nx-titlebar,
+html[data-nx-material='liquid'] .nx-drawer,
+html[data-nx-material='liquid'] .nx-plugins {
+  position: relative;
+  isolation: isolate;
+  /* 真实背景模糊：WebView2 / Chromium 都支持，这层是「玻璃」的底座 */
+  -webkit-backdrop-filter: blur(30px) saturate(var(--nx-glass-sat))
+    brightness(var(--nx-glass-bright));
+  backdrop-filter: blur(30px) saturate(var(--nx-glass-sat))
+    brightness(var(--nx-glass-bright));
+  /* 内侧亮描边 + 外侧投影 = 玻璃有厚度 */
+  box-shadow:
+    inset 0 1px 0 0 var(--nx-glass-edge),
+    inset 0 0 0 1px var(--nx-glass-edge-soft),
+    0 18px 48px -18px var(--nx-glass-shadow);
+}
+
+/* 半透明底 + 斜向镜面高光（45° 那条亮带，是玻璃最标志性的反射）。
+ * 用 ::before 单独一层，不覆盖元素自身的 background，避免把 DSH 自己的色板打掉。 */
+html[data-nx-material='liquid'] [class*='_sidebarCol']::before,
+html[data-nx-material='liquid'] [class*='wtg9ga_root']::before,
+html[data-nx-material='liquid'] .sidebarCol > *::before,
+html[data-nx-material='liquid'] .nx-titlebar::before,
+html[data-nx-material='liquid'] .nx-drawer::before,
+html[data-nx-material='liquid'] .nx-plugins::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  background:
+    /* 斜向镜面高光带：左上到右下，模拟光源在左上 */
+    linear-gradient(
+      118deg,
+      rgba(255, 255, 255, 0.10) 0%,
+      rgba(255, 255, 255, 0.035) 18%,
+      transparent 34%,
+      transparent 66%,
+      rgba(255, 255, 255, 0.045) 88%,
+      rgba(255, 255, 255, 0.012) 100%
+    ),
+    /* 跟随鼠标的实时高光斑：--nx-px/--nx-py 由 client.js 每帧更新 */
+      radial-gradient(
+        620px 620px at var(--nx-px, 30%) var(--nx-py, 30%),
+        rgba(255, 255, 255, 0.16) 0%,
+        rgba(190, 210, 255, 0.07) 34%,
+        transparent 68%
+      ),
+    /* 玻璃本身的底色 */
+      var(--nx-glass-tint);
+}
+
+/* 边缘厚度：左/上/右/下各一条渐变，模拟玻璃侧面折射 */
+html[data-nx-material='liquid'] [class*='_sidebarCol']::after,
+html[data-nx-material='liquid'] [class*='wtg9ga_root']::after,
+html[data-nx-material='liquid'] .sidebarCol > *::after,
+html[data-nx-material='liquid'] .nx-drawer::after,
+html[data-nx-material='liquid'] .nx-plugins::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background:
+    linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.20) 0,
+      rgba(255, 255, 255, 0.045) 1.5px,
+      transparent 5px
+    ),
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.17) 0,
+      transparent 3px,
+      transparent calc(100% - 3px),
+      rgba(0, 0, 0, 0.20) 100%
+    );
+  mix-blend-mode: screen;
+  opacity: 0.9;
+}
+
+/* ── 2. 小块玻璃：输入框 / 按钮 / 卡片（模糊少一点，否则字发虚）─────────── */
+html[data-nx-material='liquid'] textarea,
+html[data-nx-material='liquid'] input[type='text'],
+html[data-nx-material='liquid'] .nxap-card,
+html[data-nx-material='liquid'] .nxap-btn,
+html[data-nx-material='liquid'] .nxap-seg {
+  -webkit-backdrop-filter: blur(16px) saturate(175%) brightness(1.04);
+  backdrop-filter: blur(16px) saturate(175%) brightness(1.04);
+  box-shadow:
+    inset 0 1px 0 0 var(--nx-glass-edge-soft),
+    0 6px 18px -8px var(--nx-glass-shadow);
+}
+
+/* 输入框：DSH 主输入区实测是 textarea 的祖先，这里只给 textarea 本体加玻璃底 */
+html[data-nx-material='liquid'] textarea {
+  background-color: var(--nx-glass-tint) !important;
+}
+
+/* ── 3. 液态流纹：玻璃内部的缓慢流动，这是「液态」而不是「固态玻璃」的关键 ── */
+@keyframes nx-liquid-flow {
+  0% {
+    transform: translate3d(-3%, -2%, 0) rotate(0deg) scale(1.06);
+  }
+  33% {
+    transform: translate3d(2%, -3%, 0) rotate(1.2deg) scale(1.09);
+  }
+  66% {
+    transform: translate3d(3%, 2%, 0) rotate(-1deg) scale(1.07);
+  }
+  100% {
+    transform: translate3d(-3%, -2%, 0) rotate(0deg) scale(1.06);
+  }
+}
+
+html[data-nx-material='liquid'][data-nx-motion='full'] [class*='_sidebarCol']::before,
+html[data-nx-material='liquid'][data-nx-motion='full'] [class*='wtg9ga_root']::before,
+html[data-nx-material='liquid'][data-nx-motion='full'] .nx-drawer::before {
+  animation: nx-liquid-flow 26s ease-in-out infinite;
+  will-change: transform;
+}
+
+html[data-nx-material='liquid'][data-nx-motion='off'] [class*='_sidebarCol']::before,
+html[data-nx-material='liquid'][data-nx-motion='off'] [class*='wtg9ga_root']::before,
+html[data-nx-material='liquid'][data-nx-motion='off'] .nx-drawer::before {
+  animation: none;
+}
+
+/* ── 4. 真折射：能支持就叠上去，不支持也已经是完整玻璃 ──────────────────── */
+@supports (backdrop-filter: url(#nx-refract)) {
+  html[data-nx-material='liquid'] [class*='_sidebarCol'],
+  html[data-nx-material='liquid'] [class*='wtg9ga_root'],
+  html[data-nx-material='liquid'] .nx-titlebar {
+    backdrop-filter: url(#nx-refract) blur(30px) saturate(var(--nx-glass-sat))
+      brightness(var(--nx-glass-bright));
+    -webkit-backdrop-filter: url(#nx-refract) blur(30px)
+      saturate(var(--nx-glass-sat)) brightness(var(--nx-glass-bright));
+  }
+}
+
+/* ── 5. 关掉材质时不留残影 ──────────────────────────────────────────────── */
+html[data-nx-material='none'] [class*='_sidebarCol'],
+html[data-nx-material='none'] [class*='wtg9ga_root'] {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}

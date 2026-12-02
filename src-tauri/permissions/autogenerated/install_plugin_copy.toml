@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-install-plugin-copy"
+description = "Enables the install_plugin_copy command without any pre-configured scope."
+commands.allow = ["install_plugin_copy"]
+
+[[permission]]
+identifier = "deny-install-plugin-copy"
+description = "Denies the install_plugin_copy command without any pre-configured scope."
+commands.deny = ["install_plugin_copy"]

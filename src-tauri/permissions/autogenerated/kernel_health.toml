@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-kernel-health"
+description = "Enables the kernel_health command without any pre-configured scope."
+commands.allow = ["kernel_health"]
+
+[[permission]]
+identifier = "deny-kernel-health"
+description = "Denies the kernel_health command without any pre-configured scope."
+commands.deny = ["kernel_health"]

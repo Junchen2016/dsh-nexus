@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-nexus-env"
+description = "Enables the nexus_env command without any pre-configured scope."
+commands.allow = ["nexus_env"]
+
+[[permission]]
+identifier = "deny-nexus-env"
+description = "Denies the nexus_env command without any pre-configured scope."
+commands.deny = ["nexus_env"]

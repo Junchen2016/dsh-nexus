@@ -1,0 +1,71 @@
+[package]
+name = "dsh-nexus"
+version = "0.1.0"
+description = "DSH Nexus - a lightweight Rust shell for the DeepSeek Harness kernel"
+authors = ["Junchen2016"]
+edition = "2021"
+rust-version = "1.77"
+
+[lib]
+name = "nexus_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+# image-ico / image-png 是 `Image::from_icon_resource`、`Image::from_bytes` 的
+# 编译期前置条件（tauri 的 image-png 只在 docs.rs 元数据里开，默认关闭）。
+# 不开它们的话，从 exe 资源里取窗口图标会直接返回 Err，
+# 于是窗口有图标、任务栏却是空白方块。
+tauri = { version = "2", features = ["devtools", "image-ico", "image-png"] }
+tauri-plugin-opener = "2"
+# 免安装版首启要让用户「浏览…」选 DSH 安装目录 / 数据目录
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["process", "io-util", "time", "macros", "rt-multi-thread", "sync"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream"] }
+anyhow = "1"
+# CDP 走裸 WebSocket，不引 chromiumoxide 那一整套 tokio async
+tungstenite = "0.27"
+
+# Windows 窗口材质（Mica / Acrylic / 液态玻璃）。
+# 只做 Windows 端，所以只在 windows 目标上引入，避免其它平台拉一堆 objc 包。
+[target.'cfg(windows)'.dependencies]
+window-vibrancy = "0.8"
+# Win32 宿主窗口 + SetParent 嵌入 Chromium 需要直接调 user32/dwm/gdi
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_System_LibraryLoader",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_Storage_FileSystem",
+    "Win32_UI_Shell",
+    "Win32_System_Com",
+] }
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+
+# 出包用：体积优先
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# 日常用：编译速度优先（opt-level 0 + 不 LTO，代码生成压力小，rustc 不易 OOM）
+[profile.nexus]
+inherits = "release"
+opt-level = 0
+lto = false
+codegen-units = 16
+incremental = true
+debug = false
+strip = "symbols"

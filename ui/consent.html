@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>DSH Nexus · 启动</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #07080b;
+    --fg: #e8ecf4;
+    --dim: #868fa3;
+    --line: rgb(255 255 255 / 0.1);
+    --accent: #6ea8ff;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: grid;
+    place-items: center;
+    background:
+      radial-gradient(1100px 560px at 46% -12%, rgb(110 168 255 / 0.16), transparent 62%),
+      radial-gradient(820px 480px at 92% 112%, rgb(168 120 255 / 0.13), transparent 60%),
+      var(--bg);
+    color: var(--fg);
+    font: 14px/1.62 -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    overflow: auto;
+    user-select: none;
+  }
+  .card {
+    width: min(600px, 90vw);
+    margin: 24px 0;
+    padding: 28px 30px 24px;
+    border-radius: 20px;
+    background: rgb(255 255 255 / 0.035);
+    border: 1px solid var(--line);
+    box-shadow: 0 26px 80px -30px rgb(0 0 0 / 0.9), inset 0 1px 0 rgb(255 255 255 / 0.07);
+    backdrop-filter: blur(22px) saturate(150%);
+    -webkit-backdrop-filter: blur(22px) saturate(150%);
+  }
+  .brand { display: flex; align-items: center; gap: 11px; margin-bottom: 18px; }
+  .mark {
+    width: 34px; height: 34px; border-radius: 10px;
+    background: linear-gradient(145deg, #6ea8ff, #a878ff 55%, #ff7ab6);
+    display: grid; place-items: center;
+    font: 700 16px/1 'Segoe UI', sans-serif; color: #0a0c12;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35);
+  }
+  .brand b { font-size: 15px; font-weight: 600; letter-spacing: 0.01em; }
+  h1 { margin: 0 0 6px; font-size: 19px; font-weight: 620; }
+  p.lead { margin: 0 0 16px; color: var(--dim); font-size: 13px; }
+
+  /* ── 内核选择 ── */
+  .engines { display: grid; gap: 10px; margin-bottom: 18px; }
+  .engine {
+    display: flex; align-items: flex-start; gap: 12px;
+    padding: 14px 16px;
+    border-radius: 13px;
+    border: 1px solid var(--line);
+    background: rgb(255 255 255 / 0.028);
+    cursor: pointer;
+    transition: border-color .16s, background .16s, box-shadow .16s;
+  }
+  .engine:hover { background: rgb(255 255 255 / 0.055); }
+  .engine[data-on='1'] {
+    border-color: rgb(110 168 255 / 0.62);
+    background: rgb(110 168 255 / 0.1);
+    box-shadow: 0 0 0 1px rgb(110 168 255 / 0.28) inset, 0 10px 28px -18px rgb(110 168 255 / 0.9);
+  }
+  .engine input { margin: 4px 0 0; accent-color: var(--accent); cursor: pointer; flex: none; }
+  .engine .txt { flex: 1 1 auto; min-width: 0; }
+  .engine .name { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; }
+  .engine .name em {
+    font-style: normal; font-size: 10.5px; font-weight: 500;
+    padding: 1px 7px; border-radius: 999px;
+    background: rgb(110 168 255 / 0.18); color: #a9c8ff;
+  }
+  .engine .desc { margin: 4px 0 0; font-size: 12px; color: var(--dim); line-height: 1.6; }
+
+  /* ── 条款（首次启动才展开）── */
+  .terms-wrap { margin-bottom: 4px; }
+  details.terms-box {
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: rgb(0 0 0 / 0.22);
+    overflow: hidden;
+  }
+  details.terms-box > summary {
+    padding: 11px 15px;
+    font-size: 12.5px; font-weight: 600;
+    cursor: pointer; list-style: none;
+    display: flex; align-items: center; gap: 7px;
+  }
+  details.terms-box > summary::-webkit-details-marker { display: none; }
+  details.terms-box > summary::before {
+    content: '›'; display: inline-block; transition: transform .18s;
+    color: var(--accent); font-size: 15px; line-height: 1;
+  }
+  details.terms-box[open] > summary::before { transform: rotate(90deg); }
+  .terms {
+    max-height: 240px; overflow: auto;
+    padding: 0 16px 14px;
+    font-size: 12.2px; line-height: 1.72; color: #c9d1e0;
+    user-select: text;
+  }
+  .terms h2 { margin: 12px 0 6px; font-size: 12.2px; font-weight: 600; color: var(--fg); }
+  .terms h2:first-child { margin-top: 2px; }
+  .terms ul { margin: 0; padding-left: 18px; }
+  .terms li { margin: 3px 0; }
+  .terms p { margin: 0 0 8px; }
+
+  label.check {
+    display: flex; align-items: flex-start; gap: 9px;
+    margin: 14px 0 4px; cursor: pointer; font-size: 12.8px;
+  }
+  label.check input { margin: 3px 0 0; accent-color: var(--accent); cursor: pointer; }
+
+  .row { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; align-items: center; }
+  button {
+    min-width: 96px; padding: 9px 18px;
+    border-radius: 10px; border: 1px solid var(--line);
+    background: rgb(255 255 255 / 0.05); color: var(--fg);
+    font: 500 13px/1.4 inherit; cursor: pointer;
+    transition: background 0.16s, border-color 0.16s, opacity 0.16s;
+  }
+  button:hover:not(:disabled) { background: rgb(255 255 255 / 0.1); }
+  button.primary {
+    background: linear-gradient(145deg, #6ea8ff, #8f8bff);
+    border-color: transparent; color: #08101c; font-weight: 600;
+  }
+  button.primary:disabled { opacity: 0.36; cursor: not-allowed; }
+  .foot { margin: 10px 0 0; font-size: 11.5px; color: #667086; text-align: right; }
+
+  /* ── 首次启动：安装位置 / 数据目录 / 桌面快捷方式 ── */
+  .setup { display: grid; gap: 12px; margin: 0 0 18px; }
+  .setup[hidden] { display: none; }
+  .field { display: grid; gap: 6px; }
+  .field > label { font-size: 12px; font-weight: 600; color: #b9c3d6; }
+  .field .hint { font-size: 11.4px; color: #6f7a8e; line-height: 1.55; }
+  .inputrow { display: flex; gap: 8px; align-items: stretch; }
+  .inputrow input[type='text'] {
+    flex: 1 1 auto; min-width: 0;
+    padding: 9px 11px; border-radius: 9px;
+    border: 1px solid var(--line); background: rgb(0 0 0 / 0.3);
+    color: var(--fg); font: 12.4px/1.4 'Cascadia Code', Consolas, monospace;
+    user-select: text;
+  }
+  .inputrow input[type='text']:focus { outline: none; border-color: rgb(110 168 255 / 0.6); }
+  .inputrow input[type='text'][data-bad='1'] { border-color: rgb(255 116 116 / 0.7); }
+  .inputrow button { min-width: 0; padding: 8px 14px; flex: none; }
+  .toggle { display: flex; align-items: flex-start; gap: 9px; cursor: pointer; font-size: 12.6px; }
+  .toggle input { margin: 3px 0 0; accent-color: var(--accent); cursor: pointer; }
+  .note { font-size: 11.4px; color: #7a8499; margin: 0; }
+  .note[data-tone='ok'] { color: #7fd3a4; }
+  .note[data-tone='warn'] { color: #e5b567; }
+  .note[data-tone='bad'] { color: #ff8a8a; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="brand"><div class="mark">N</div><b>DSH Nexus</b></div>
+    <h1>这次用哪个渲染内核？</h1>
+    <p class="lead">两种内核跑的是同一套 DeepSeek Harness，界面和插件完全一样，只是承载页面的浏览器引擎不同。</p>
+
+    <div class="engines" id="engines">
+      <label class="engine" data-engine="webview2">
+        <input type="radio" name="engine" value="webview2" checked />
+        <span class="txt">
+          <span class="name">WebView2 <em>推荐 · 轻快</em></span>
+          <span class="desc">Windows 自带组件，进程少、启动快、内存占用低。绝大多数情况用这个就够。</span>
+        </span>
+      </label>
+
+      <label class="engine" data-engine="chromium">
+        <input type="radio" name="engine" value="chromium" />
+        <span class="txt">
+          <span class="name">Chromium <em>完整内核</em></span>
+          <span class="desc">独立的完整 Chromium，调试工具齐全、渲染更接近 Chrome。启动稍慢，占用略高。</span>
+        </span>
+      </label>
+    </div>
+
+    <!-- 首次启动才会出现：选 DSH 装在哪、数据存哪、要不要桌面图标 -->
+    <div class="setup" id="setup" hidden>
+      <div class="field">
+        <label for="dshRoot">DeepSeek Harness 装在哪</label>
+        <div class="inputrow">
+          <input type="text" id="dshRoot" spellcheck="false" placeholder="点右边「浏览…」选它所在的文件夹" />
+          <button type="button" id="browseDsh">浏览…</button>
+        </div>
+        <p class="note" id="rootNote">留空表示自动探测。</p>
+      </div>
+
+      <div class="field">
+        <label for="dshHome">数据存在哪</label>
+        <div class="inputrow">
+          <input type="text" id="dshHome" spellcheck="false" placeholder="默认 %LOCALAPPDATA%\\DSH Nexus\\dsh-home" />
+          <button type="button" id="browseHome">浏览…</button>
+        </div>
+        <p class="note" id="homeNote">会话、项目、配置都放这里；跟着 Nexus 走，不碰官方桌面版的数据。</p>
+      </div>
+
+      <label class="toggle">
+        <input type="checkbox" id="mkShortcut" />
+        <span>在桌面创建 <b>DSH Nexus</b> 快捷方式</span>
+      </label>
+    </div>
+
+    <div class="terms-wrap" id="termsWrap" hidden>
+      <details class="terms-box" id="termsBox">
+        <summary>首次使用：展开阅读用户须知</summary>
+        <div class="terms">
+          <h2>这是什么</h2>
+          <p>Nexus 是一个独立开发的桌面外壳，用 Rust + WebView2（或 Chromium）承载 <b>DeepSeek Harness</b> 的内核与界面，额外提供皮肤、液态玻璃、壁纸、双渲染内核等增强。它与 DeepSeek 官方没有隶属、赞助或背书关系。</p>
+
+          <h2>你的数据在哪</h2>
+          <ul>
+            <li>会话、项目文件、配置全部保存在<b>本机</b>，Nexus 不上传、不收集。</li>
+            <li>需要联网的地方仅限你自己配置的模型接口，以及你安装的插件自身的网络行为。</li>
+            <li>插件可以读写本机文件、调用系统命令——装之前请确认你信任它。</li>
+          </ul>
+
+          <h2>开源与授权外壳</h2>
+          <ul>
+            <li>Nexus 外壳本体以 MIT 许可开源，可自由使用、修改、分发。</li>
+            <li>运行时依赖的 DeepSeek Harness 内核不属于本项目，按其自身许可使用。</li>
+            <li>本程序<b>未</b>修改内核的鉴权、计费或网络请求逻辑。</li>
+          </ul>
+
+          <h2>使用须知</h2>
+          <ul>
+            <li>请遵守你所在地的法律法规，以及你所使用模型服务的服务条款。</li>
+            <li>因使用本程序产生的任何后果由使用者自行承担，作者不承担连带责任。</li>
+            <li>本程序按“现状”提供，不附带任何明示或暗示的担保。</li>
+          </ul>
+        </div>
+      </details>
+
+      <label class="check">
+        <input type="checkbox" id="agree" />
+        <span>我已阅读并同意上述条款，知悉数据保存在本机、插件行为由我自行判断。</span>
+      </label>
+    </div>
+
+    <div class="row">
+      <button id="quit">退出</button>
+      <button class="primary" id="go">启动</button>
+    </div>
+    <p class="foot" id="foot">所选内核只对本次生效，下次启动还会再问一次。</p>
+  </div>
+
+<script>
+  const KEY = 'nexus.consent.v1'
+
+  const go = document.getElementById('go')
+  const agree = document.getElementById('agree')
+  const termsWrap = document.getElementById('termsWrap')
+
+  // 已经同意过条款就不再展示条款块，只问内核
+  let needConsent = true
+  try { needConsent = !localStorage.getItem(KEY) } catch (_) {}
+  termsWrap.hidden = !needConsent
+  if (!needConsent) {
+    document.getElementById('foot').textContent = '所选内核只对本次生效，下次启动还会再问一次。'
+  }
+
+  // ── 首次启动引导：安装位置 / 数据目录 / 快捷方式 ──────────────────────────
+  const setup = document.getElementById('setup')
+  const rootEl = document.getElementById('dshRoot')
+  const homeEl = document.getElementById('dshHome')
+  const rootNote = document.getElementById('rootNote')
+  const homeNote = document.getElementById('homeNote')
+  const mkShortcut = document.getElementById('mkShortcut')
+
+  const inv = (cmd, args) =>
+    window.__TAURI_INTERNALS__
+      ? window.__TAURI_INTERNALS__.invoke(cmd, args || {})
+      : Promise.reject(new Error('no ipc'))
+
+  function note(el, text, tone) {
+    el.textContent = text
+    if (tone) el.dataset.tone = tone
+    else delete el.dataset.tone
+  }
+
+  // 首次启动才显示这一块；老用户进来不打扰
+  setup.hidden = !needConsent
+
+  if (needConsent) {
+    inv('setup_status').then((st) => {
+      if (!st) return
+      if (st.detectedRoot) rootEl.value = st.detectedRoot
+      if (!st.rootOk) {
+        note(rootNote, '没自动找到 DeepSeek Harness，请手动选一下它的安装目录。', 'warn')
+      } else {
+        note(rootNote, '已自动找到：' + st.detectedRoot, 'ok')
+      }
+      homeNote.textContent =
+        '会话、项目、配置都放这里。当前：' + (st.home || '默认位置')
+    }).catch(() => {})
+
+    inv('home_inspect').then((hi) => {
+      if (!hi) return
+      if (hi.bytes > 0) {
+        const mb = (hi.bytes / 1048576).toFixed(1)
+        note(homeNote, '数据目录已存在（约 ' + mb + ' MB）：' + hi.home)
+      }
+    }).catch(() => {})
+  }
+
+  document.getElementById('browseDsh').addEventListener('click', async () => {
+    try {
+      const p = await inv('pick_folder', { kind: 'dsh', title: '选择 DeepSeek Harness 所在文件夹' })
+      if (!p) return
+      const ok = await inv('validate_dsh_root', { path: p })
+      rootEl.value = ok || p
+      rootEl.dataset.bad = ok ? '0' : '1'
+      note(rootNote, ok ? '已确认：' + ok : '这个目录里没有 DeepSeek Harness。', ok ? 'ok' : 'bad')
+    } catch (e) {
+      note(rootNote, '打开选择框失败：' + e, 'bad')
+    }
+  })
+
+  document.getElementById('browseHome').addEventListener('click', async () => {
+    try {
+      const p = await inv('pick_folder', { kind: 'home', title: '选择数据目录' })
+      if (!p) return
+      homeEl.value = p
+      note(homeNote, '数据将写到：' + p)
+    } catch (e) {
+      note(homeNote, '打开选择框失败：' + e, 'bad')
+    }
+  })
+
+  rootEl.addEventListener('blur', async () => {
+    const v = rootEl.value.trim()
+    if (!v) { rootEl.dataset.bad = '0'; note(rootNote, '留空表示自动探测。'); return }
+    try {
+      const ok = await inv('validate_dsh_root', { path: v })
+      rootEl.dataset.bad = '0'
+      rootEl.value = ok
+      note(rootNote, '已确认：' + ok, 'ok')
+    } catch (e) {
+      rootEl.dataset.bad = '1'
+      note(rootNote, String(e), 'bad')
+    }
+  })
+
+  // 记住上次选的内核，作为本次默认值（仍然每次问）
+  let lastEngine = 'webview2'
+  try { lastEngine = localStorage.getItem('nexus.lastEngine') || 'webview2' } catch (_) {}
+
+  function syncEngine() {
+    document.querySelectorAll('.engine').forEach((el) => {
+      const input = el.querySelector('input')
+      const on = input.value === lastEngine
+      input.checked = on
+      el.dataset.on = on ? '1' : '0'
+    })
+    syncGo()
+  }
+
+  function syncGo() {
+    go.disabled = needConsent && !agree.checked
+  }
+
+  document.querySelectorAll('.engine').forEach((el) => {
+    el.addEventListener('click', (e) => {
+      e.preventDefault()
+      lastEngine = el.dataset.engine
+      syncEngine()
+    })
+  })
+
+  agree.addEventListener('change', syncGo)
+  syncEngine()
+
+  go.addEventListener('click', async () => {
+    if (needConsent && !agree.checked) return
+    go.disabled = true
+    go.textContent = '启动中…'
+    try {
+      localStorage.setItem(KEY, new Date().toISOString())
+      localStorage.setItem('nexus.lastEngine', lastEngine)
+    } catch (_) {}
+
+    // 首次启动：把用户选的位置写进设置，再问要不要建桌面快捷方式
+    if (needConsent) {
+      try {
+        const root = rootEl.value.trim()
+        const home = homeEl.value.trim()
+        if (root) await inv('apply_settings', { patch: { dshRoot: root } })
+        if (home) await inv('home_migrate', { target: home })
+        if (mkShortcut.checked) await inv('create_desktop_shortcut')
+      } catch (e) {
+        note(rootNote, '保存设置失败：' + e, 'bad')
+        go.disabled = false
+        go.textContent = '启动'
+        return
+      }
+    }
+
+    try {
+      if (window.__TAURI_INTERNALS__) {
+        await window.__TAURI_INTERNALS__.invoke('nexus_consent', {
+          accepted: true,
+          engine: lastEngine,
+        })
+      } else if (window.nx && window.nx.consent) {
+        await window.nx.consent(true, lastEngine)
+      } else {
+        location.hash = '#consent-ok'
+      }
+    } catch (e) {
+      location.hash = '#consent-ok'
+    }
+  })
+
+  document.getElementById('quit').addEventListener('click', async () => {
+    try {
+      if (window.__TAURI_INTERNALS__) {
+        await window.__TAURI_INTERNALS__.invoke('window_control', { action: 'close' })
+      } else {
+        window.close()
+      }
+    } catch (_) {
+      window.close()
+    }
+  })
+</script>
+</body>
+</html>
